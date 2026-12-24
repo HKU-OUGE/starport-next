@@ -76,6 +76,10 @@ node bin/starport.mjs local chat --state private/local-workspace --prompt-file p
 
 上面是 QEMU 路线，Windows 使用它时不需要 WSL2；三个控制端共用独立 Linux guest 的执行与网络边界。默认 2 核／2 GiB／8 GiB 虚拟磁盘，完整 Agent 在其中运行。[安装、文件传输和停止命令](docs/LOCAL-RUNTIME.md)。Windows 主系统＋WSL2 路线使用[独立安装入口](docs/WINDOWS-HOST.md#安装)。
 
+## 本机 GPU 训练
+
+已有隔离训练服务时，调用 `$starport-local-gpu` 或按[接入指南](docs/LOCAL-GPU.md)配置。用 `--node local --gpus 1` 提交单卡 Python 任务，在面板查看日志和下载结果。
+
 ## 设计与实现
 
 | 文件 | 内容 |

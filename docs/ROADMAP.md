@@ -10,6 +10,10 @@
 
 本地工作区与各平台安装入口见 [LOCAL-RUNTIME.md](LOCAL-RUNTIME.md)。没有把本地 CLI 验收当作完整网页、DSW 或原生 Desktop 集成完成。
 
+## 本机 GPU 任务
+
+已接入已有隔离训练服务的单卡任务、日志、下载和取消接口。需要独立部署的训练执行器，见[本机 GPU](LOCAL-GPU.md)。
+
 ## D1 — 一条可验收的远端链路
 
 已新增独立 Next SSH／DSW 计算 worker 与项目计算客户端，见 [COMPUTE.md](COMPUTE.md)。

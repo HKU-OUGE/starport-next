@@ -1,3 +1,4 @@
+import { validateAdapter } from './local-training.mjs';
 import crypto from 'node:crypto';
 import {error} from '../runtime/common.mjs';
 
@@ -10,6 +11,7 @@ export function controlNodes(config){
   if(!Array.isArray(nodes)||nodes.length>32||new Set(nodes.map(n=>n?.id)).size!==nodes.length)throw error('invalid_compute_nodes');
   for(const n of nodes){
     if(!n||!nodeId(n.id)||n.name!==undefined&&(typeof n.name!=='string'||!n.name.trim()||n.name.length>64||/[\x00-\x1f]/.test(n.name)))throw error('invalid_compute_node');
+    validateAdapter(n);
     if(n.url&&n.ssh||!n.url&&!n.ssh)throw error('choose_one_compute_transport');
   }
   const defaultNode=config.defaultComputeNode??(nodes.length===1?nodes[0].id:null);

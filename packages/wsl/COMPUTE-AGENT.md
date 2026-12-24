@@ -1,7 +1,9 @@
-# Starport 远端计算
+# Starport 计算任务
 
 本项目可通过 `starport-compute` MCP 使用远端 CPU/GPU。计算不是本机 Bash 的默认执行位置。
 Claude Code 和 Desktop 的 Code 页应打开 `/workspace`；Desktop Chat 使用 MCP 工具。
+
+本机训练选 `compute_health.nodes` 中标记 `adapter: starport-local` 的节点，显式指定 `node`、`gpus: 1` 和 Python 入口。用 `compute_resources` 查询已有的 `environments`，按需传 `environment: a3-ea` 或 `base`。本机单卡任务复用服务调度；拒绝 Bash、分布式和远端挂载参数。任务繁忙时等待资源释放。
 
 1. 先调用 `compute_health`，查看 `nodes` 中每台服务器的 ID、就绪状态、`configuredLimits` 与实际 `limits`。多服务器提交时用 `node` 明确选择；只有已配置默认服务器时才可省略。汇总资源不能作为单个任务的预算。
 2. 将 Python/Bash 入口与依赖文件一起交给 `compute_submit`。`files` 可直接传 UTF-8 文件内容；`local_files` 可读取本项目相对路径。入口必须包含在输入中。

@@ -37,7 +37,11 @@ export function loadControlOptions(file){
   o.computeNodes=compute.nodes.map(n=>{
     const result={id:n.id,name:n.name||n.id,url:n.url,token:secret(n.tokenFile)};
     if(n.ssh)result.ssh={...n.ssh,identityFile:resolve(n.ssh.identityFile),knownHostsFile:resolve(n.ssh.knownHostsFile)};
-    result.binding=connectionBinding({url:n.url,ssh:n.ssh,token:result.token});
+    if (n.adapter) {
+      result.adapter = n.adapter;
+      result.defaultEnvironment = n.defaultEnvironment ?? 'a3-ea';
+    }
+    result.binding=connectionBinding({url:n.url,ssh:n.ssh,token:result.token,adapter:n.adapter});
     return result;
   });
   if(c.access)o.access=c.access;

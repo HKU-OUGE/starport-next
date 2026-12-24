@@ -28,11 +28,17 @@ export function initOperations({api,problem,action,el}) {
   }
   function renderNodes(){
     const nodes=current?.compute.nodes||[],search=$('node-search').value.trim().toLowerCase(),filter=$('node-state').value;
-    const selected=nodes.filter(n=>(!search||[n.id,n.name].join(' ').toLowerCase().includes(search))&&(!filter||(filter==='ready'?n.ready&&!n.paused:filter==='paused'?n.paused:!n.ready)));
+    const canSubmit = n => n.ready && !n.paused && n.acceptingNewJobs !== false;
+    const selected=nodes.filter(n=>(!search||[n.id,n.name].join(' ').toLowerCase().includes(search))&&(!filter||(filter==='ready'?canSubmit(n):filter==='paused'?n.paused||n.ready&&!n.busy&&!canSubmit(n):!n.ready)));
     $('node-count').textContent=String(nodes.length);$('nodes-empty').hidden=selected.length>0;$('nodes-empty').textContent=nodes.length?'没有匹配的服务器':'尚未接入服务器';
     $('nodes').replaceChildren(...selected.map(n=>{
       const row=el('tr'),name=el('td',n.name),state=el('td'),controls=el('td');name.append(el('code',n.id,'cell-sub'));
-      state.append(badge(n.paused?'暂停接单':n.ready?'就绪':n.removed?'已移除':'需检查',n.paused?'queued':n.ready?'running':'failed'));
+      if (n.adapter === 'starport-local') {
+        name.append(el('span', Object.keys(n.environments || {}).join(' · '), 'cell-sub'));
+      }
+      const paused = n.paused || (n.ready && !n.busy && !canSubmit(n));
+      state.append(badge(paused?'暂停接单':n.busy?'使用中':n.ready?'就绪':n.removed?'已移除':'需检查',
+        paused?'queued':n.ready?'running':'failed'));
       if(n.error)state.title=n.error;
       const values=[['cpus','server_max_cpus'],['memory_gib','server_max_memory_gib'],['gpus','server_max_gpus']].map(([key,limit])=>{
         const value=el('td',`${allocated(n.id,key)} / ${n.ready?n.limits?.[limit]??'—':'—'}`,'numeric');

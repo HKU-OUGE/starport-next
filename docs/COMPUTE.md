@@ -1,12 +1,16 @@
 # 独立计算资源与 Claude 调用
 
 Next 的 Windows 控制端保存服务器连接和凭据；WSL2 内的 Claude Code／SDK 只获得
-项目计算 URL 与可撤销令牌。模型生成的命令只在远端 gVisor 任务中执行。
+项目计算 URL 与可撤销令牌。计算任务只在选定节点的隔离执行器中运行。
 
 现有隔离训练 HTTP API 和独立 Next SSH／DSW worker 均可接入。独立 worker 的连接器、
 协议适配、代理和服务器源码都由本仓库维护，不加载 Pi 包、进程、配置或远端 worker。
 可以一次性迁移已授权凭据、已核对主机公钥和已校验依赖缓存；迁移后的运行副本独立。
 源码来源与许可证见 [THIRD_PARTY.md](../THIRD_PARTY.md)。
+
+## 本机 GPU
+
+[接入现有隔离训练 API](LOCAL-GPU.md)，选择本机单卡环境并复用已有依赖。
 
 ## 安装与资源
 

@@ -33,7 +33,8 @@ def main():
     resources=sub.add_parser('resources');resources.add_argument('--node')
     submit=sub.add_parser('submit')
     submit.add_argument('entry');submit.add_argument('--file',action='append',default=[])
-    submit.add_argument('--cpus',type=int,default=1);submit.add_argument('--memory-gib',type=int,default=2)
+    submit.add_argument('--cpus',type=int);submit.add_argument('--memory-gib',type=int)
+    submit.add_argument('--environment',choices=['base','a3-ea'],help='Environment on a starport-local node')
     submit.add_argument('--gpus',type=int,default=0);submit.add_argument('--timeout',type=int,default=120)
     submit.add_argument('--language',choices=['python','bash'],default='python')
     submit.add_argument('--node',help='Compute server ID from health.nodes')
@@ -60,7 +61,10 @@ def main():
         if any(not re.fullmatch('[a-f0-9]{32}:[a-f0-9]{64}',m) for m in a.mount):raise RuntimeError('invalid_resource_selection')
         mounts=[dict(zip(['id','version'],m.split(':'))) for m in a.mount]
         result=request('/jobs',{'entry':pathlib.Path(a.entry).as_posix(),'files':files,'args':a.arg,'mounts':mounts,
-            'cpus':a.cpus,'memory_gib':a.memory_gib,'gpus':a.gpus,'timeout':a.timeout,'language':a.language,**({'node':a.node} if a.node else {}),
+            **({'cpus':a.cpus} if a.cpus is not None else {}),
+            **({'memory_gib':a.memory_gib} if a.memory_gib is not None else {}),
+            **({'environment':a.environment} if a.environment is not None else {}),
+            'gpus':a.gpus,'timeout':a.timeout,'language':a.language,**({'node':a.node} if a.node else {}),
             **({'python_environment':a.python_environment} if a.python_environment else {})})
     else:
         import re

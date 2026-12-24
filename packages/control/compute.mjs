@@ -5,6 +5,8 @@ import path from 'node:path';
 import { error,writePrivate,read } from '../runtime/common.mjs';
 import { nodeId,connectionBinding } from './compute-nodes.mjs';
 import { publicResources } from './resources.mjs';
+import { LOCAL_TRAINING, validateAdapter, localHealth, localTrainingRequest,
+  localLogWindow, localReleased } from './local-training.mjs';
 
 const same=(a,b)=>{const x=Buffer.from(a||''),y=Buffer.from(b||'');return x.length===y.length&&crypto.timingSafeEqual(x,y);};
 const jobId=v=>typeof v==='string'&&/^[a-f0-9]{32}$/.test(v);
@@ -39,12 +41,13 @@ export async function createCompute({state,connection,connections,defaultNode,fe
   const nodes=new Map(),endpoints=new Set();
   for(const c of list){
     if(!nodeId(c.id)||!c.token)throw error('invalid_compute_node');
+    validateAdapter(c);
     let base;
     if(c.url){base=new URL(c.url);
       if(base.protocol!=='http:'||base.hostname!=='127.0.0.1'||!base.port||base.pathname!=='/'||base.search||base.hash||base.username||base.password)throw error('loopback_isolated_compute_endpoint_required');
       if(endpoints.has(base.href))throw error('duplicate_compute_endpoint');endpoints.add(base.href);}
     else if(!c.unavailable)throw error('loopback_isolated_compute_endpoint_required');
-    const binding=c.binding||connectionBinding({url:c.url,token:c.token});
+    const binding=c.binding||connectionBinding({url:c.url,token:c.token,adapter:c.adapter});
     const old=settings.nodes[c.id];
     if(!old)settings.nodes[c.id]={binding,paused:false};
     nodes.set(c.id,{...c,base,binding,mismatch:!!old&&old.binding!==binding});
@@ -70,6 +73,10 @@ export async function createCompute({state,connection,connections,defaultNode,fe
   async function nodeHealth(n){
     const paused=settings.nodes[n.id].paused===true,base={id:n.id,name:n.name||n.id,paused,checkedAt:new Date().toISOString()};
     try{
+      if (n.adapter === LOCAL_TRAINING) {
+        const health = await localHealth(n, route => upstream(n.id, 'GET', route));
+        return {...base, ...health, acceptingNewJobs:health.acceptingNewJobs && !paused};
+      }
       const r=await upstream(n.id,'GET','/health');if(!r.ok)throw error('compute_unavailable');const v=await r.json();
       // Management endpoint, instance IDs, filesystem roots and provider metadata
       // are intentionally not included in the workspace-facing health schema.
@@ -91,11 +98,18 @@ export async function createCompute({state,connection,connections,defaultNode,fe
   }
   async function resources(node=defaultNode){
     if(!node)throw error('compute_node_required');
+    const selected = required(node);
+    if (selected.adapter === LOCAL_TRAINING) {
+      const health = await nodeHealth(selected);
+      if (!health.ready) throw error(health.error || 'local_training_unavailable');
+      return {node, resources:[], environments:health.environments, defaultEnvironment:health.defaultEnvironment};
+    }
     const r=await upstream(node,'GET','/resources'),v=await r.json();
     if(!r.ok)throw error(safeCode(v.error));return {node,...publicResources(v)};
   }
   async function manageResource(node,action,input){
     if(!nodeId(node)||!['register','disable','auto-conda'].includes(action))throw error('invalid_resource_action');
+    if (required(node).adapter === LOCAL_TRAINING) throw error('local_training_resources_read_only');
     if(action==='disable'&&!jobId(input?.id))throw error('invalid_resource_id');
     const route=action==='register'?'/resources':action==='auto-conda'?'/resources/auto-conda':'/resources/'+input.id+'/disable';
     const r=await upstream(node,'POST',route,action==='register'?input:{}),v=await r.json();
@@ -124,11 +138,33 @@ export async function createCompute({state,connection,connections,defaultNode,fe
         if(!node)throw error('compute_node_required');
         if(!nodeId(node))throw error('invalid_compute_node');required(node);
         if(settings.nodes[node].paused)throw error('compute_node_admission_paused');
-        const payload={...d};delete payload.node;
+        const selected = required(node);
+        const local = selected.adapter === LOCAL_TRAINING;
+        let payload={...d};delete payload.node;
+        let config=publicFields(d,configFields);
+        if (local) {
+          if (d.node !== node) throw error('explicit_local_node_required');
+          const health = await nodeHealth(selected);
+          if (!health.ready) throw error(health.error || 'local_training_unavailable');
+          if (settings.nodes[node].paused) throw error('compute_node_admission_paused');
+          payload = localTrainingRequest(payload,health);
+          const limits = health.environments[payload.environment];
+          config = {...publicFields(payload,configFields), language:'python',
+            cpus:payload.cpus ?? limits.cpus, memory_gib:payload.memory_gib ?? limits.memory_gib};
+        }
         const requestId=crypto.randomBytes(16).toString('hex');
-        registry[requestId]={workspace:scope,node,outcomeUnknown:true,submittedAt:new Date().toISOString(),config:publicFields(d,configFields)};writePrivate(file,registry);
-        const r=await upstream(node,'POST','/jobs',payload),v=await r.json();
+        registry[requestId]={workspace:scope,node,outcomeUnknown:true,submittedAt:new Date().toISOString(),config};writePrivate(file,registry);
+        const r=await upstream(node,'POST','/jobs',payload);
+        let v;
+        try { v = await r.json(); }
+        catch { throw error('compute_outcome_unknown_check_before_retry'); }
+        if (!r.ok && local && r.status>=500 && v.job_created!==false) {
+          throw error('compute_outcome_unknown_check_before_retry');
+        }
         if(!r.ok){if(!String(v.error).includes('outcome_unknown'))delete registry[requestId];writePrivate(file,registry);return jsonResponse(res,r.status,{error:safeCode(v.error)});}
+        if (local && (v.target !== 'local' || v.environment !== payload.environment || v.gpus !== 1 || !jobId(v.id))) {
+          throw error('compute_outcome_unknown_check_before_retry');
+        }
         if(!jobId(v.id))throw error('compute_invalid_job_response');
         const value={...publicJob(v),id:requestId,node};
         registry[requestId]={...registry[requestId],remoteId:v.id,outcomeUnknown:false,cached:value,checkedAt:new Date().toISOString()};writePrivate(file,registry);
@@ -139,22 +175,63 @@ export async function createCompute({state,connection,connections,defaultNode,fe
       if(registry[id].outcomeUnknown)throw error('compute_outcome_unknown_check_before_retry');
       const row=registry[id],remoteId=row.remoteId||id;
       if(!jobId(remoteId))throw error('invalid_remote_job_record');
+      const local = required(row.node).adapter === LOCAL_TRAINING;
+      const jobView = v => {
+        if (!local) return publicJob(v);
+        if (v.id !== remoteId || v.target !== 'local' || v.environment !== row.config.environment) {
+          throw error('local_training_job_mismatch');
+        }
+        return {...publicJob(v), resources_released:localReleased(v)};
+      };
       const route='/jobs/'+remoteId+(parts.length>2?'/'+parts.slice(2).join('/'):'');
       if(req.method==='POST'&&parts.length===3&&parts[2]==='cancel'){
         const r=await upstream(row.node,'POST',route,{}),v=await r.json();
-        return jsonResponse(res,r.status,r.ok?{...publicJob(v),id,node:row.node}:{error:safeCode(v.error)});
+        return jsonResponse(res,r.status,r.ok?{...jobView(v),id,node:row.node}:{error:safeCode(v.error)});
       }
       if(req.method!=='GET')throw error('compute_route_not_allowed');
       if(parts.length===2||parts.length===3&&['logs','config'].includes(parts[2])){
         if([...url.searchParams.keys()].some(k=>!['cursor','after','limit'].includes(k)))throw error('invalid_query');
-        const r=await upstream(row.node,'GET',route+url.search),v=await r.json();
+        if (local && parts[2] === 'config') return jsonResponse(res,200,row.config);
+        const r=await upstream(row.node,'GET',route+(local?'':url.search)),v=await r.json();
         if(!r.ok)return jsonResponse(res,r.status,{error:safeCode(v.error)});
-        const value=parts.length===2?{...publicJob(v),id,node:row.node}:parts[2]==='logs'?publicFields(v,['text','cursor','next_cursor','truncated','done','bytes']):publicFields(v,configFields);
+        if (local && parts[2] === 'logs') {
+          return jsonResponse(res,200,localLogWindow(v,url.searchParams,row.cached?.resources_released===true));
+        }
+        const value=parts.length===2?{...jobView(v),id,node:row.node}:parts[2]==='logs'?publicFields(v,['text','cursor','next_cursor','truncated','done','bytes']):publicFields(v,configFields);
         if(parts.length===2){registry[id].cached=value;registry[id].checkedAt=new Date().toISOString();writePrivate(file,registry);}
         if(parts[2]==='config'){registry[id].config=value;writePrivate(file,registry);}
         return jsonResponse(res,200,value);
       }
       if(parts[2]==='artifact'&&projectPath(decodeURIComponent(parts.slice(3).join('/')))){
+        if (local) {
+          const file = decodeURIComponent(parts.slice(3).join('/'));
+          if (!/^[a-zA-Z0-9_./-]{1,239}$/.test(file)) throw error('invalid_artifact_path');
+          const status = await upstream(row.node, 'GET', '/jobs/' + remoteId);
+          if (!status.ok) throw error('artifact_unavailable');
+          const job = jobView(await status.json());
+          const item = job.artifacts?.find(a => a.path === file);
+          if (!job.resources_released || !item || !Number.isSafeInteger(item.bytes) ||
+              item.bytes < 0 || !/^[a-f0-9]{64}$/.test(item.sha256)) throw error('artifact_unavailable');
+          const result = await upstream(row.node,'GET','/jobs/'+remoteId+'/artifact/'+file);
+          if (!result.ok) throw error('artifact_unavailable');
+          const hash = crypto.createHash('sha256');
+          let bytes = 0;
+          for await (const chunk of result.body) {
+            bytes += chunk.length;
+            if (bytes > item.bytes) throw error('artifact_integrity');
+            hash.update(chunk);
+            if (!res.headersSent) res.writeHead(200,{'content-type':'application/octet-stream','cache-control':'no-store'});
+            if (res.destroyed) return;
+            if (!res.write(chunk)) await new Promise(resolve => {
+              const finish = () => { res.off('drain',finish); res.off('close',finish); resolve(); };
+              res.once('drain',finish);
+              res.once('close',finish);
+            });
+          }
+          if (bytes !== item.bytes || hash.digest('hex') !== item.sha256) throw error('artifact_integrity');
+          if (!res.headersSent) res.writeHead(200,{'content-type':'application/octet-stream','cache-control':'no-store'});
+          return res.end();
+        }
         const r=await upstream(row.node,'GET',route);if(!r.ok)return jsonResponse(res,r.status,{error:'artifact_unavailable'});
         res.writeHead(200,{'content-type':'application/octet-stream','cache-control':'no-store'});
         for await(const chunk of r.body){if(!res.write(chunk))await new Promise(resolve=>res.once('drain',resolve));}return res.end();

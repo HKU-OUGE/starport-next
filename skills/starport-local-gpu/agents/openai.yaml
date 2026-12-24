@@ -1,0 +1,4 @@
+interface:
+  display_name: "Starport 本机 GPU 训练"
+  short_description: "接入已有隔离训练服务，提交单卡任务、查看日志并下载校验结果"
+  default_prompt: "使用 $starport-local-gpu 检查本机训练节点，接入现有隔离服务并运行一次单卡验收。"
