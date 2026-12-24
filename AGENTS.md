@@ -14,6 +14,7 @@ Windows/WSL2 and Linux/QEMU control planes with web desktops, optional WSLg or X
 - Runtime acceptance: [ACCEPTANCE.md](docs/ACCEPTANCE.md).
 - Local runtime setup and testing: [LOCAL-RUNTIME.md](docs/LOCAL-RUNTIME.md).
 - Windows control plane and WSL2 projects: [WINDOWS-HOST.md](docs/WINDOWS-HOST.md).
+- Alibaba Cloud DSW discovery, onboarding and validation: [DSW skill](skills/starport-dsw/SKILL.md).
 - Local GPU training with an existing isolated service: read [the local training skill](skills/starport-local-gpu/SKILL.md).
 - Independent remote compute and Claude task usage: [COMPUTE.md](docs/COMPUTE.md).
 - Linux control plane and seamless windows: [LINUX-HOST.md](docs/LINUX-HOST.md).

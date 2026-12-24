@@ -33,3 +33,9 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+DSW 接入使用阿里云官方 SDK，版本及依赖固定在 `package-lock.json`。
+首次连接按需下载[官方 ProxyClient](https://help.aliyun.com/zh/pai/connect-to-a-dsw-instance-over-ssh)。
+全新执行器按需下载[基础镜像](https://github.com/HKU-OUGE/starport-pi/releases/tag/v0.1.0)
+与 [gVisor](https://gvisor.dev/docs/user_guide/install/)，由 Next 独立校验和安装。
+来源与 SHA-256 见 `packages/installer/dsw-assets.json`。安装包不包含这些远端运行时归档或用户配置。

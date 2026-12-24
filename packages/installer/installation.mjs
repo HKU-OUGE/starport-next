@@ -6,6 +6,17 @@ import {VERSION,defaultFeatures,validatePlan,publicPlan,stageList} from './plan.
 import {installation,claim,targetPath,payload,copyPayload,assertNoMounts,assertLayout,acquireLock} from './owned-files.mjs';
 import * as system from './driver.mjs';
 import {selectNodes} from './subscription.mjs';
+import {controlNodes} from '../control/compute-nodes.mjs';
+
+// The wizard owns only its single SSH form. Keep nodes enrolled by the
+// operator's configuration tools through repair and package upgrades.
+function retainedCompute(config,enabled){
+  const existing=controlNodes(config);
+  const keep=existing.nodes.filter(n=>!(n.id==='server'&&n.ssh&&n.tokenFile==='secrets/compute-token.txt'));
+  if(enabled&&keep.some(n=>n.id==='server'))throw error('compute_node_conflict');
+  if(keep.length+Number(enabled)>32)throw error('invalid_compute_nodes');
+  return {keep,preferred:keep.some(n=>n.id===existing.defaultNode)?existing.defaultNode:null};
+}
 
 export function createInstaller({root,source,platform=process.platform,driver=system}){
   root=targetPath(root);source=path.resolve(source);let running=false,progress={phase:'idle',stage:null,completed:[],error:null},subscription=null;
@@ -18,6 +29,7 @@ export function createInstaller({root,source,platform=process.platform,driver=sy
   function network(value){if(running)throw error('installation_busy');subscription=value;return value.nodes.map((n,i)=>({index:i,name:String(n.name||'节点 '+(i+1)).slice(0,120),type:n.type}));}
   function existingNetwork(){const file=path.join(root,'private/network/nodes.json');return fs.existsSync(file)?read(file):null;}
   function writeConfiguration(p,selected){
+    const retained=retainedCompute(fs.existsSync(configFile)?read(configFile):{},p.features.compute);
     const priv=privateDir(path.join(root,'private'));privateDir(path.join(priv,'setup'));privateDir(path.join(priv,'secrets'));privateDir(path.join(priv,'network'));privateDir(path.join(priv,'bin'));
     const saveSecret=(name,value,required=true)=>{const file=path.join(priv,'secrets',name);if(value)writePrivate(file,value.endsWith('\n')?value:value+'\n');if(required&&!fs.existsSync(file))throw error('required_connection_secret_missing');return 'secrets/'+name;};
     const c={format:'starport-host-control',version:1,port:p.port,runtime:{kind:platform==='win32'?'wsl2':'qemu',state:platform==='win32'?'wsl':'qemu'},workspaceEnabled:p.features.workspace,wslg:platform==='win32'&&p.features.seamless,seamless:platform==='linux'&&p.features.seamless,seamlessClipboard:p.features.clipboard?'text-image':'disabled',credentialStorage:p.credentialStorage};
@@ -25,6 +37,11 @@ export function createInstaller({root,source,platform=process.platform,driver=sy
     if(p.features.api){c.apiKeyFile=saveSecret('api-key.txt',p.apiKey);c.model=p.model;}
     if(p.features.compute){const v=p.compute;c.computeNodes=[{id:'server',name:'计算服务器',tokenFile:saveSecret('compute-token.txt',v.token),ssh:{host:v.host,user:v.user,port:v.sshPort,serverPort:v.serverPort,identityFile:saveSecret('compute-key',v.privateKey),knownHostsFile:saveSecret('compute-hosts',v.knownHosts)}}];c.defaultComputeNode='server';}
     if(p.features.remote){const r=p.remote;c.access={hostname:r.hostname,issuer:r.issuer,audience:r.audience,allowedEmails:r.emails};c.tunnel={tokenFile:saveSecret('tunnel-token.txt',r.token),binary:'bin/cloudflared'+(platform==='win32'?'.exe':'')};}
+    if(retained.keep.length){
+      c.computeNodes=[...(c.computeNodes||[]),...retained.keep];
+      if(retained.preferred)c.defaultComputeNode=retained.preferred;
+      controlNodes(c);
+    }
     if(fs.existsSync(configFile))fs.copyFileSync(configFile,path.join(priv,'setup/previous-host-control.json'));
     writePrivate(configFile,c);
     const publicSettings=publicPlan(p);if(p.features.api)publicSettings.apiKey='saved';if(publicSettings.compute)for(const k of ['privateKey','knownHosts','token'])publicSettings.compute[k]='saved';if(publicSettings.remote)publicSettings.remote.token='saved';publicSettings.nodeIndexes=selected?selected.nodes.map((_,i)=>i):[];writePrivate(settingsFile,publicSettings);
@@ -35,6 +52,7 @@ export function createInstaller({root,source,platform=process.platform,driver=sy
     let receipt,releaseLock;
     try{
       const prior=installation(root),selected=subscription?await selectNodes(subscription,p.nodeIndexes):existingNetwork();
+      if(prior&&fs.existsSync(configFile))retainedCompute(read(configFile),p.features.compute);
       if(p.features.workspace&&!selected)throw error('choose_proxy_node');
       const required=[...(p.features.api?[['api-key.txt',p.apiKey]]:[]),...(p.features.compute?[['compute-key',p.compute.privateKey],['compute-hosts',p.compute.knownHosts],['compute-token.txt',p.compute.token]]:[]),...(p.features.remote?[['tunnel-token.txt',p.remote.token]]:[])];
       for(const [name,value] of required)if(!value&&!fs.existsSync(path.join(root,'private/secrets',name)))throw error('required_connection_secret_missing');

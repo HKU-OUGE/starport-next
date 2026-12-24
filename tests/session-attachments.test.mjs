@@ -33,6 +33,6 @@ test('drop batches remain with their original session while the user switches; d
 });
 
 test('guest attachment storage and server-side web fetch validation',()=>{
-  const result=execFileSync('python',['-X','utf8','-m','unittest','discover','-s','tests','-p','test_web_upload.py'],{encoding:'utf8',stdio:'pipe'});
+  const result=execFileSync(process.platform==='win32'?'python':'python3',['-X','utf8','-m','unittest','discover','-s','tests','-p','test_web_upload.py'],{encoding:'utf8',stdio:'pipe'});
   assert.equal(typeof result,'string');
 });

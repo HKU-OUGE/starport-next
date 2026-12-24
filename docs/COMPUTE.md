@@ -8,6 +8,10 @@ Next 的 Windows 控制端保存服务器连接和凭据；WSL2 内的 Claude Co
 可以一次性迁移已授权凭据、已核对主机公钥和已校验依赖缓存；迁移后的运行副本独立。
 源码来源与许可证见 [THIRD_PARTY.md](../THIRD_PARTY.md)。
 
+## 阿里云 DSW
+
+[使用 DSW Skill 自动配置已有实例](DSW.md)。以下手工安装步骤供独立部署和故障排查使用。
+
 ## 本机 GPU
 
 [接入现有隔离训练 API](LOCAL-GPU.md)，选择本机单卡环境并复用已有依赖。

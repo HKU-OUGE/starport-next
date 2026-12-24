@@ -73,7 +73,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: packages-out
-      - name: Publish tested installers
+      - name: Stage tested installers for checksum and privacy review
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -81,4 +81,6 @@ jobs:
           cp packages-out/installer-Linux/*.run release-out/
           cp packages-out/installer-Windows/*.exe release-out/
           cat packages-out/installer-*/SHA256SUMS.txt > release-out/SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" release-out/* --verify-tag --prerelease --title "Starport Next $GITHUB_REF_NAME" --notes-file docs/RELEASE-0.3.md
+          test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+          (cd release-out && sha256sum --check SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" release-out/* --verify-tag --draft --prerelease --title "Starport Next $GITHUB_REF_NAME" --notes-file docs/RELEASE-0.3.md

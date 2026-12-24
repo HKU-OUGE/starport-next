@@ -11,8 +11,15 @@ export function workerSshArgs(c,connectionFile,{forward=false}={}){
   const args=['-F',process.platform==='win32'?'NUL':'/dev/null','-T','-o','BatchMode=yes','-o','IdentitiesOnly=yes','-o','IdentityAgent=none','-o','ForwardAgent=no','-o','SendEnv=-*','-o','StrictHostKeyChecking=yes','-o',`UserKnownHostsFile=${quote(c.knownHostsFile)}`,'-o','GlobalKnownHostsFile=none','-o','ConnectTimeout=12','-o','ServerAliveInterval=20','-o','ServerAliveCountMax=3','-i',c.identityFile];
   if(!forward)args.push('-o','ClearAllForwardings=yes');
   if(c.mode==='dsw'){
-    if(!/^dsw-[a-z0-9]{12,64}$/.test(c.instanceId||'')||!/^[-a-z0-9]{2,50}$/.test(c.region||'')||!/^[-a-zA-Z0-9]{1,100}$/.test(c.hostKeyAlias||'')||!c.python)throw error('invalid_dsw_connection');
-    args.push('-o','ProxyCommand='+[c.python,proxyScript,'--config',connectionFile].map(quote).join(' '),'-o','HostKeyAlias='+c.hostKeyAlias,`${c.user}@starport-worker`);
+    if(!/^dsw-[a-z0-9]{12,64}$/.test(c.instanceId||'')||!/^[-a-z0-9]{2,50}$/.test(c.region||'')||!/^[-a-zA-Z0-9]{1,100}$/.test(c.hostKeyAlias||''))throw error('invalid_dsw_connection');
+    const command=c.nativeProxy===true
+      ? [c.proxyClient,'connect','--region-id='+c.region,'--instance-id='+c.instanceId,'--config-file='+c.credentialsFile]
+      : [c.python,proxyScript,'--config',connectionFile];
+    // OpenSSH runs ProxyCommand through the local shell. Quote every argument and
+    // disallow expansion in profile or executable paths, including on Windows.
+    if(command.some(v=>typeof v!=='string'||!v||/["`$%!\r\n\0]/.test(v))||
+        (c.nativeProxy===true&&!c.credentialsFile))throw error('invalid_dsw_proxy_path');
+    args.push('-o','ProxyCommand='+command.map(quote).join(' '),'-o','HostKeyAlias='+c.hostKeyAlias,`${c.user}@starport-worker`);
   }else{
     if(!/^[a-zA-Z0-9][a-zA-Z0-9.-]{0,252}$/.test(c.host||'')||!Number.isInteger(c.port||22)||(c.port||22)<1||(c.port||22)>65535)throw error('invalid_worker_host');
     args.push('-p',String(c.port||22),`${c.user}@${c.host}`);
@@ -43,13 +50,15 @@ export class WorkerRemote{
     const args=workerSshArgs(this.connection,this.connectionFile,{forward:true});
     args.splice(args.length-1,0,'-N','-o','ExitOnForwardFailure=yes','-o','StreamLocalBindUnlink=yes','-o','StreamLocalBindMask=0111','-R',`${h.egress_socket}:127.0.0.1:${proxyPort}`);
     const child=spawn(executable('ssh'),args,{shell:false,windowsHide:true,env:cleanEnv(),stdio:'ignore'});let failed=false;child.on('error',()=>{failed=true;});
-    for(let i=0;i<10;i++){await sleep(500);if(failed||child.exitCode!==null)throw error('worker_egress_failed');if((await this.call('health')).egress_ready)return {close:()=>child.kill()};}
-    child.kill();throw error('worker_egress_timeout');
+    try{
+      for(let i=0;i<10;i++){await sleep(500);if(failed||child.exitCode!==null)throw error('worker_egress_failed');if((await this.call('health')).egress_ready)return {close:()=>child.kill()};}
+      throw error('worker_egress_timeout');
+    }catch(e){child.kill();throw e;}
   }
 }
 export function loadWorkerConnection(file){
   const c=JSON.parse(fs.readFileSync(file,'utf8')),base=path.dirname(file);
   for(const key of ['identityFile','knownHostsFile','proxyClient','credentialsFile','python'])if(c[key])c[key]=path.resolve(base,c[key]);
-  for(const key of ['identityFile','knownHostsFile',...(c.mode==='dsw'?['proxyClient','credentialsFile','python']:[])]){const st=fs.lstatSync(c[key]);if(!st.isFile()||st.isSymbolicLink())throw error('worker_material_required');}
+  for(const key of ['identityFile','knownHostsFile',...(c.mode==='dsw'?['proxyClient','credentialsFile',...(c.nativeProxy===true?[]:['python'])]:[])]){const st=fs.lstatSync(c[key]);if(!st.isFile()||st.isSymbolicLink())throw error('worker_material_required');}
   workerSshArgs(c,file);return c;
 }

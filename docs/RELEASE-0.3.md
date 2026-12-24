@@ -1,16 +1,20 @@
-Starport Next **v0.3.0-beta.2**：图片剪贴板与项目文件窗口。
+# Starport Next v0.3.0-beta.3
 
-- Linux Xpra 新增可选的双向文字与图片剪贴板（PNG/JPEG），保留仅文字与关闭模式。
-- 客户端页新增独立文件管理器，使用 Thunar 打开项目 `/workspace`，支持 Xpra、WSLg 和网页桌面入口。
-- 项目文件区支持批量选择／拖入文件；上传锁定目标项目与目录，同名覆盖需确认，并保留 SHA-256 校验。
-- Windows `.exe` 和 Linux `.run` 内置 Node.js；可更新／修复已有安装，保留私有配置与工作区。
+通过控制端 Agent 连接已有阿里云 DSW，也可以复用本机的隔离 GPU 训练服务。两个入口均支持查看任务状态、读取日志和下载结果。
 
-**更新方式：**关闭本安装中正在运行的工作及图形应用，运行新版安装器并选择更新／修复。需要文件管理器时保留“Claude 客户端工具包”；Linux 需要图片复制粘贴时勾选“无缝窗口”和“文字与图片剪贴板”，更新后重新打开项目窗口。
+| 安装包 | 使用方法 |
+| --- | --- |
+| Windows x64 · `.exe` | 双击打开安装向导，按需启用 WSL2 和 WSLg |
+| Linux x64 · `.run` | 运行 `sh Starport-Next-0.3.0-beta.3-Linux-x64.run`，桌面使用 QEMU/KVM |
 
-文件拖放边界：项目文件管理器与同一项目应用之间使用原生拖放；主机通过“打开项目文件夹”或网页传文件。**Windows Explorer 直接拖进任意 WSLg 窗口尚未实现。** 不挂载整个主机磁盘，也不开放 Xpra 任意文件传输。
+## 本版更新
 
-[图片与文件说明](https://github.com/HKU-OUGE/starport-next/blob/main/docs/CLIPBOARD-FILES.md) · [安装指南](https://github.com/HKU-OUGE/starport-next/blob/main/docs/INSTALLER.md)
+- [阿里云接入 Skill](https://github.com/HKU-OUGE/starport-next/blob/v0.3.0-beta.3/skills/starport-dsw/SKILL.md) 支持从凭证文件查询已有实例。准备好 SSH 私钥与可信主机公钥后，自动配置 ProxyClient，按需安装独立执行器，隔离和产物回收验收通过才登记节点。[操作指南](https://github.com/HKU-OUGE/starport-next/blob/v0.3.0-beta.3/docs/DSW.md)
+- [本机 GPU Skill](https://github.com/HKU-OUGE/starport-next/blob/v0.3.0-beta.3/skills/starport-local-gpu/SKILL.md) 支持已有单卡隔离训练服务的 `base` 和 `a3-ea`。安装器更新与修复保留独立登记的计算节点。
+- 会话支持图片粘贴、附件、受控网页搜索和阅读。修复临时目录路径兼容问题，更新 WebSocket 与 YAML 依赖。
 
-这是预发布版本。CI 验证源码测试和两种安装包的校验／安装／修复／保留数据卸载／重装；这些检查不等于实际 WSLg/Xpra 图片往返和跨应用拖放验收。Windows 的交互式 UAC、全新 WSL2 与 WSLg 仍需目标机器验证。macOS 没有本次安装包。
+## 安装和验证
 
-附 `SHA256SUMS.txt`。安装包尚未商业代码签名；Windows 使用 `/S /VERIFY`、Linux 使用 `--check` 可校验安装载荷。
+使用 `SHA256SUMS.txt` 核对安装包。Windows 可运行 `Get-FileHash -Algorithm SHA256 .\Starport-Next-0.3.0-beta.3-Windows-x64.exe`，Linux 可运行 `sha256sum Starport-Next-0.3.0-beta.3-Linux-x64.run`。尚未进行商业代码签名。更新前请等本安装的项目和任务空闲。
+
+本版为预发布版。安装程序自带 Node.js。DSW 接入另需 OpenSSH、已有的运行中实例和受控出口。默认只读查询，不创建或启动云资源。新接入流程使用临时 Linux 虚拟机实测 SSH、独立执行器、CPU、网络与产物回收，云端查询与 ProxyClient 在此测试中使用模拟端点。真实账号、GPU、驱动与目标机权限需要在接入时单独验收。

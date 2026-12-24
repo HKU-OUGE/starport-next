@@ -1,0 +1,32 @@
+{
+  "proxyclient": {
+    "linux-x64": {
+      "url": "https://help-static-aliyun-doc.aliyuncs.com/file-manage-files/zh-CN/20221031/sbig/proxyclient",
+      "sha256": "a3e7544f1f40d8fa06037e7a0a64c727ff565ccd839bc08f981998176c777eef",
+      "format": "binary"
+    },
+    "darwin-x64": {
+      "url": "https://help-static-aliyun-doc.aliyuncs.com/file-manage-files/zh-CN/20221031/vcbz/proxyclient",
+      "sha256": "71421be44905a26f33fd197c9eb6bf6f6b92cdafc3f9f507d1511f6f50920e02",
+      "format": "binary"
+    },
+    "darwin-arm64": {
+      "url": "https://help-static-aliyun-doc.aliyuncs.com/file-manage-files/zh-CN/20250721/yymvxh/proxyclient",
+      "sha256": "e0f452c92ee540fd5320acbc7677b416cfa35616c453a238b6790c580e392e21",
+      "format": "binary"
+    },
+    "win32-x64": {
+      "url": "https://help-static-aliyun-doc.aliyuncs.com/file-manage-files/zh-CN/20230529/iwcp/proxyclient.exe",
+      "sha256": "e3cd8685aad18a2a30acf40cc8f880d41d078282a55cfb611a4acf36d5c22690",
+      "format": "binary"
+    }
+  },
+  "rootfs": {
+    "url": "https://github.com/HKU-OUGE/starport-pi/releases/download/v0.1.0/rootfs.tar.gz",
+    "sha256": "7eb28adda385026c7bdb072f067357cf44baff608162248d772a70e74a367c8e"
+  },
+  "runtime": {
+    "url": "https://storage.googleapis.com/gvisor/releases/release/20261224.0/x86_64/gvisor.tar.bz2",
+    "sha256": "be511e7dd51b981c9510ffe35afc4978c2ebd1fd6777c56eac3d6435e988a3cb"
+  }
+}

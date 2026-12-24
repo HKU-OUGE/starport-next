@@ -19,7 +19,7 @@ function cloudCredentials(file){
   const values={};
   for(const line of secret(file).split(/\r?\n/)){
     const m=/^\s*(accesskeyid|accesskeysecret|ststoken)\s*[=:]\s*(.*?)\s*$/.exec(line);
-    if(m)values[m[1]]=m[2];
+    if(m)values[m[1]]=m[2].replace(/^(['"])(.*)\1$/,'$2');
   }
   if(!values.accesskeyid||!values.accesskeysecret)throw error('unsupported_cloud_credential_file');
   return {accessKeyId:values.accesskeyid,accessKeySecret:values.accesskeysecret,...(values.ststoken?{securityToken:values.ststoken}:{})};

@@ -7,6 +7,22 @@ function fixture(t){const dir=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir
  for(const [name,content]of [['app/packages/installer/cli.mjs','// fixture'],[runtime,'fixture runtime'],['app/package.json','{}']]){const f=path.join(source,name);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,content);files.push({path:name,sha256:crypto.createHash('sha256').update(content).digest('hex'),executable:false});}
  fs.writeFileSync(path.join(source,'payload-manifest.json'),JSON.stringify({format:'starport-release',version:VERSION,platform:installerPlatform,arch:'x64',files}));return {source,root};}
 const fake=()=>({ensureIdle:async()=>{},stopOwned:async()=>{},runStage:async()=>{},uninstallRuntime:async()=>{}});
+test('installer repair retains the DSW worker, local adapter and selected default',async t=>{
+ const {root,source}=fixture(t),manager=createInstaller({root,source,driver:fake()});
+ await manager.apply(core);
+ const file=path.join(root,'private','host-control.json');
+ const config=JSON.parse(fs.readFileSync(file));
+ config.computeNodes=[
+  {id:'local',adapter:'starport-local',url:'http://127.0.0.1:18772/',tokenFile:'secrets/local'},
+  {id:'dsw-1',url:'http://127.0.0.1:19091/',tokenFile:'dsw/dsw-1/token',workerComputeFile:'worker-dsw-1.json'}
+ ];
+ config.defaultComputeNode='dsw-1';
+ fs.writeFileSync(file,JSON.stringify(config));
+ await manager.apply(core);
+ const repaired=JSON.parse(fs.readFileSync(file));
+ assert.deepEqual(repaired.computeNodes,config.computeNodes);
+ assert.equal(repaired.defaultComputeNode,'dsw-1');
+});
 test('installer requires explicit basic-store choice and validates feature dependencies',()=>{
  assert.throws(()=>nativeValidatePlan(core,'darwin'),/platform_not_supported/);assert.equal(validatePlan(core).credentialStorage,'keyring');assert.throws(()=>validatePlan({...core,credentialStorage:'basic'}),/explicit_choice/);
  assert.equal(validatePlan({...core,credentialStorage:'basic',basicAcknowledged:true}).credentialStorage,'basic');

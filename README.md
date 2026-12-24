@@ -13,7 +13,7 @@
 | 3. 项目与依赖 | 项目、依赖版本、模型 | 持久工作区、只读依赖和独立新增依赖层 |
 | 4. 远程访问 | Cloudflare Token、域名、邮箱 | Tunnel、Access、权限与重连验证 |
 
-**当前交付：配置工具、本地隔离工作区与控制面板。** 已实现加密导入／导出、Pi v1 配置迁移、QEMU 工作区、专用出口、文件操作与官方 Agent SDK 接入。提供 Windows／WSL2 和 Linux／QEMU 的统一面板、文件、会话、项目桌面和训练 API 接入；验证边界见[验收记录](docs/ACCEPTANCE.md)。账号 CLI／Desktop 的 guest 安装和画面入口见[官方账号客户端](docs/NATIVE-CLIENTS.md)。API 网页会话支持拖入附件、截图粘贴、联网搜索和网页读取，见[会话管理](docs/SESSIONS.md)；逐工具审批和远端 DSW 自动部署仍按[实施路线](docs/ROADMAP.md)推进。
+**当前交付：配置工具、本地隔离工作区与控制面板。** 已实现加密导入／导出、Pi v1 配置迁移、QEMU 工作区、专用出口、文件操作与官方 Agent SDK 接入。提供 Windows／WSL2 和 Linux／QEMU 的统一面板、文件、会话、项目桌面和训练 API 接入；验证边界见[验收记录](docs/ACCEPTANCE.md)。账号 CLI／Desktop 的 guest 安装和画面入口见[官方账号客户端](docs/NATIVE-CLIENTS.md)。API 网页会话支持拖入附件、截图粘贴、联网搜索和网页读取，见[会话管理](docs/SESSIONS.md)；逐工具审批和云实例创建仍按[实施路线](docs/ROADMAP.md)推进。
 
 订阅附送的 API 额度适用于自建工作台的 Agent SDK 会话；原生 Desktop 的 Code 会话另按其适用方式计费。[入口与额度](docs/DESIGN.md#入口与额度)
 
@@ -38,6 +38,15 @@ Windows→WSLg 图片 Ctrl+V 提供 PNG 格式桥接；客户端页的「Windows
 ## 安装
 
 从 [Releases](https://github.com/HKU-OUGE/starport-next/releases) 下载 Windows `.exe` 或 Linux `.run`，打开本机安装向导，勾选功能并填写配置。再次打开可更新、修复或卸载。管理员操作使用系统授权窗口。[安装指南](docs/INSTALLER.md)
+
+## 接入算力
+
+| 使用场景 | 调用 Skill | 指南 |
+| --- | --- | --- |
+| 已有阿里云 DSW | [`$starport-dsw`](skills/starport-dsw/SKILL.md) | [发现实例、安装执行器和验证](docs/DSW.md) |
+| 已有本机隔离训练服务 | [`$starport-local-gpu`](skills/starport-local-gpu/SKILL.md) | [复用本机 GPU 和已有环境](docs/LOCAL-GPU.md) |
+
+向控制端 Agent 提供凭证文件路径。DSW 首次连接还需可信 SSH 密钥，验收通过才会加入面板。
 
 ## 先试配置
 
