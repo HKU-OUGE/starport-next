@@ -38,7 +38,9 @@ class WebUpload(unittest.TestCase):
 
     def test_upload_retry_and_separate_same_name_files(self):
         with tempfile.TemporaryDirectory() as tmp:
-            guest['ROOT'] = pathlib.Path(tmp)
+            # Windows can supply an 8.3 temp alias and macOS may use a symlink.
+            # Match the canonical root seen inside the installed guest.
+            guest['ROOT'] = pathlib.Path(tmp).resolve(strict=True)
             data = '中文data'.encode(); digest = hashlib.sha256(data).hexdigest()
             q = {'operation': 'attach', 'session': 'a'*32, 'id': '12345678-1234-1234-1234-123456789abc', 'name': '数据.txt', 'data': base64.b64encode(data).decode(), 'sha256': digest}
             self.assertEqual(guest['main'](q)['sha256'], digest)
