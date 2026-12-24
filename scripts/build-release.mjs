@@ -10,7 +10,7 @@ try{
  const sums=await(await fetch(`https://nodejs.org/dist/v${version}/SHASUMS256.txt`)).text();const line=sums.split('\n').find(l=>l.endsWith('  '+name));if(!line)throw Error('node_digest_missing');const digest=line.split(/\s+/)[0];
  const archive=path.join(work,name);await downloadVerified(`https://nodejs.org/dist/v${version}/${name}`,archive,digest);
  if(platform==='win32'){
-  if(process.platform==='win32')command('powershell.exe',['-NoProfile','-Command',`Expand-Archive -LiteralPath '${archive.replaceAll("'","''")}' -DestinationPath '${work.replaceAll("'","''")}'`]);
+  if(process.platform==='win32')command(path.join(process.env.SystemRoot,'System32','tar.exe'),['-xf',archive,'-C',work]);
   else command('unzip',['-q',archive,'-d',work]);
  }else command('tar',['-xzf',archive,'-C',work]);
  fs.renameSync(path.join(work,name.replace(/\.(zip|tar\.gz)$/,'')),path.join(source,'runtime'));

@@ -40,7 +40,8 @@ if ($InstallPrerequisites) {
     $Digest = ($Line -split '\s+')[0].ToLowerInvariant()
     if (-not (Test-Path $Zip)) { Invoke-WebRequest -UseBasicParsing "https://nodejs.org/dist/v$Version/$Archive" -OutFile $Zip }
     if ((Get-FileHash $Zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne $Digest) { throw 'Node checksum mismatch; archive preserved for inspection.' }
-    Expand-Archive -Path $Zip -DestinationPath $Runtime -Force
+    & (Join-Path $env:SystemRoot 'System32/tar.exe') -xf $Zip -C $Runtime
+    if ($LASTEXITCODE -ne 0) { throw 'Node archive extraction failed.' }
     Remove-Item -LiteralPath $Zip
     $Node = Get-StarportNode -Repo $Repo
   }

@@ -35,13 +35,15 @@ export async function vendorBinary(name,directory,{platform=process.platform,pro
   const staged=binary+'.'+crypto.randomBytes(6).toString('hex')+'.new';
   if(vendor.format==='gzip')await pipeline(fs.createReadStream(archive),createGunzip(),fs.createWriteStream(staged,{mode:0o700}));
   else if(vendor.format==='zip'){
-    const dir=privateDir(path.join(directory,'unpack-'+crypto.randomBytes(6).toString('hex'))),zip=archive+'.zip';fs.copyFileSync(archive,zip);
-    const ps="param([string]$Archive,[string]$Out) $ErrorActionPreference='Stop'; Expand-Archive -LiteralPath $Archive -DestinationPath $Out";
-    const script=path.join(dir,'extract.ps1');fs.writeFileSync(script,'\ufeff'+ps);
-    const r=await run('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',script,'-Archive',zip,'-Out',dir],{timeout:60000});
-    if(r.code!==0)throw error('vendor_extract_failed');
-    const files=fs.readdirSync(dir,{recursive:true}).filter(n=>/^mihomo[^/\\]*\.exe$/.test(n));if(files.length!==1)throw error('vendor_binary_missing');
-    fs.copyFileSync(path.join(dir,files[0]),staged);fs.rmSync(dir,{recursive:true});fs.rmSync(zip);
+    const dir=privateDir(path.join(directory,'unpack-'+crypto.randomBytes(6).toString('hex')));
+    try{
+      const tar=path.join(process.env.SystemRoot,'System32','tar.exe');
+      const r=await run(tar,['-xf',archive,'-C',dir],{timeout:60000});
+      if(r.code!==0)throw error('vendor_extract_failed');
+      const files=fs.readdirSync(dir).filter(n=>/^mihomo[^/\\]*\.exe$/.test(n));
+      if(files.length!==1||!fs.lstatSync(path.join(dir,files[0])).isFile())throw error('vendor_binary_missing');
+      fs.copyFileSync(path.join(dir,files[0]),staged);
+    }finally{fs.rmSync(dir,{recursive:true,force:true});}
   }else fs.copyFileSync(archive,staged);
   fs.chmodSync(staged,0o700);fs.renameSync(staged,binary);writePrivate(receipt,{source:vendor.sha256,binary:await hash(binary)});fs.rmSync(archive);return binary;
 }

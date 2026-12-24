@@ -8,10 +8,10 @@ OutFile "${OUTPUT}"
 InstallDir "$LOCALAPPDATA\StarportNext"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
-VIProductVersion "0.3.0.3"
+VIProductVersion "0.3.0.4"
 VIAddVersionKey "ProductName" "Starport Next"
 VIAddVersionKey "FileDescription" "Starport Next installation launcher"
-VIAddVersionKey "FileVersion" "0.3.0-beta.3"
+VIAddVersionKey "FileVersion" "0.3.0-beta.4"
 VIAddVersionKey "LegalCopyright" "Starport Contributors"
 !define MUI_WELCOMEPAGE_TITLE "Starport Next"
 !define MUI_WELCOMEPAGE_TEXT "选择安装位置后，本机安装向导将打开。$\r$\n$\r$\n你可以按需选择功能、配置出口、更新或卸载已有安装。只有系统依赖步骤才会请求管理员授权。"

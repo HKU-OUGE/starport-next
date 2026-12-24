@@ -16,7 +16,8 @@ if (-not $Node -and $InstallPrerequisites) {
   $Zip=Join-Path $Runtime $Name
   Invoke-WebRequest -UseBasicParsing "https://nodejs.org/dist/v$Version/$Name" -OutFile $Zip
   if ((Get-FileHash $Zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne $Hash) { throw 'Node checksum mismatch.' }
-  Expand-Archive -Path $Zip -DestinationPath $Runtime -Force
+  & (Join-Path $env:SystemRoot 'System32/tar.exe') -xf $Zip -C $Runtime
+  if ($LASTEXITCODE -ne 0) { throw 'Node archive extraction failed.' }
   Remove-Item -LiteralPath $Zip
   $Node=Get-StarportNode -Repo $Repo
 }
